@@ -49,7 +49,7 @@ public final class TaskMessageReceiver implements MessageReceiver {
         }
 
         try {
-            LOGGER.info(() -> "Running " + task.type() + " from message " + message.getMessageId());
+            LOGGER.info(() -> "Received event " + task.type() + " from message " + message.getMessageId());
             if (refillId == null) {
                 handler.handle(task);
                 LOGGER.info(() -> "Completed " + task.type() + " from message " + message.getMessageId());
