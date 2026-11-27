@@ -128,11 +128,11 @@ class TaskMessageReceiverTest {
     }
 
     @Test
-    void reportsStartAndWindowResultsWhileResetRemainsUntracked(@TempDir Path journal) {
+    void reportsResultsForTrackedCommands(@TempDir Path journal) {
         var results = new ArrayList<RefillTracker.Result>();
         var executor = new RecordingExecutor(false);
         var receiver = receiver(executor, new RefillTracker(journal, results::add));
-        for (var type : List.of(TaskType.START_GAME, TaskType.WINDOW, TaskType.RESET)) {
+        for (var type : List.of(TaskType.START_GAME, TaskType.WINDOW, TaskType.RESET, TaskType.CLOSE_GAME)) {
             results.clear();
             String id = UUID.randomUUID().toString();
             var command = message("{\"type\":\"" + type.name() + "\"}").toBuilder()
@@ -140,12 +140,17 @@ class TaskMessageReceiverTest {
             var consumer = new RecordingConsumer();
             receiver.receiveMessage(command, consumer);
             assertEquals(1, consumer.acks);
-            assertEquals(type == TaskType.RESET ? List.of() : List.of(
+            assertEquals(List.of(
                     new RefillTracker.Result(id, "RUNNING", null),
                     new RefillTracker.Result(id, "SUCCEEDED", null)
             ), results);
         }
-        assertEquals(3, executor.executionCount);
+        results.clear();
+        var consumer = new RecordingConsumer();
+        receiver.receiveMessage(message("{\"type\":\"RESET\"}"), consumer);
+        assertEquals(1, consumer.acks);
+        assertEquals(List.of(), results);
+        assertEquals(5, executor.executionCount);
     }
 
     private TaskMessageReceiver receiver(RecordingExecutor executor) {
