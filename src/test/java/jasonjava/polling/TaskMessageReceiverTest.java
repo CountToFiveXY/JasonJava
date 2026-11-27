@@ -6,13 +6,17 @@ import com.google.pubsub.v1.PubsubMessage;
 import jasonjava.execution.ScriptExecutor;
 import jasonjava.handler.TaskHandler;
 import jasonjava.handler.TaskType;
+import jasonjava.handler.RefillTracker;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -123,7 +127,32 @@ class TaskMessageReceiverTest {
         assertEquals(0, consumer.nacks);
     }
 
+    @Test
+    void reportsStartAndWindowResultsWhileResetRemainsUntracked(@TempDir Path journal) {
+        var results = new ArrayList<RefillTracker.Result>();
+        var executor = new RecordingExecutor(false);
+        var receiver = receiver(executor, new RefillTracker(journal, results::add));
+        for (var type : List.of(TaskType.START_GAME, TaskType.WINDOW, TaskType.RESET)) {
+            results.clear();
+            String id = UUID.randomUUID().toString();
+            var command = message("{\"type\":\"" + type.name() + "\"}").toBuilder()
+                    .putAttributes("task_id", id).build();
+            var consumer = new RecordingConsumer();
+            receiver.receiveMessage(command, consumer);
+            assertEquals(1, consumer.acks);
+            assertEquals(type == TaskType.RESET ? List.of() : List.of(
+                    new RefillTracker.Result(id, "RUNNING", null),
+                    new RefillTracker.Result(id, "SUCCEEDED", null)
+            ), results);
+        }
+        assertEquals(3, executor.executionCount);
+    }
+
     private TaskMessageReceiver receiver(RecordingExecutor executor) {
+        return receiver(executor, null);
+    }
+
+    private TaskMessageReceiver receiver(RecordingExecutor executor, RefillTracker tracker) {
         TaskHandler handler = new TaskHandler(
                 Map.of(
                         TaskType.RESET, Path.of("reset.ps1"),
@@ -136,7 +165,7 @@ class TaskMessageReceiverTest {
                 Duration.ofSeconds(30),
                 executor
         );
-        return new TaskMessageReceiver(new TaskMessageParser(), handler);
+        return new TaskMessageReceiver(new TaskMessageParser(), handler, tracker);
     }
 
     private PubsubMessage message(String json) {

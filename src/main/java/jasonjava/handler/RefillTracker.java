@@ -54,17 +54,17 @@ public final class RefillTracker {
             try {
                 publisher.publish(new Result(id, "RUNNING", null));
             } catch (Exception exception) {
-                LOGGER.log(Level.WARNING, "Could not publish refill start for " + id, exception);
+                LOGGER.log(Level.WARNING, "Could not publish " + task.type() + " start for " + id, exception);
             }
             try {
                 handler.handle(task);
                 result = new Result(id, "SUCCEEDED", null);
             } catch (Exception exception) {
-                LOGGER.log(Level.WARNING, "Refill failed for " + id, exception);
-                result = new Result(id, "FAILED", "The refill script failed. See the Windows worker log.");
+                LOGGER.log(Level.WARNING, task.type() + " failed for " + id, exception);
+                result = new Result(id, "FAILED", "The task script failed. See the Windows worker log.");
             }
         } else {
-            result = new Result(id, "UNKNOWN", "The worker stopped before saving the refill outcome.");
+            result = new Result(id, "UNKNOWN", "The worker stopped before saving the task outcome.");
         }
 
         Path temporary = Files.createTempFile(directory, id, ".tmp");

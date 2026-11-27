@@ -33,11 +33,15 @@ public final class TaskMessageReceiver implements MessageReceiver {
     @Override
     public void receiveMessage(PubsubMessage message, AckReplyConsumer consumer) {
         final TaskCommand task;
-        final UUID refillId;
+        final UUID taskId;
         try {
             task = parser.parse(message.getData().toByteArray());
             String id = message.getAttributesMap().get("task_id");
-            refillId = task.type() == TaskType.REFILL_ADS && id != null ? UUID.fromString(id) : null;
+            boolean tracked = switch (task.type()) {
+                case REFILL_ADS, START_GAME, WINDOW -> true;
+                default -> false;
+            };
+            taskId = tracked && id != null ? UUID.fromString(id) : null;
         } catch (IOException | RuntimeException exception) {
             LOGGER.log(
                     Level.WARNING,
@@ -50,15 +54,15 @@ public final class TaskMessageReceiver implements MessageReceiver {
 
         try {
             LOGGER.info(() -> "Received event " + task.type() + " from message " + message.getMessageId());
-            if (refillId == null) {
+            if (taskId == null) {
                 handler.handle(task);
                 LOGGER.info(() -> "Completed " + task.type() + " from message " + message.getMessageId());
             } else {
                 if (refillTracker == null) {
-                    throw new IllegalStateException("Tracked refill requires a result publisher");
+                    throw new IllegalStateException("Tracked task requires a result publisher");
                 }
-                refillTracker.run(refillId, task, handler);
-                LOGGER.info(() -> "Published refill result for " + refillId);
+                refillTracker.run(taskId, task, handler);
+                LOGGER.info(() -> "Published " + task.type() + " result for " + taskId);
             }
             consumer.ack();
         } catch (Exception exception) {
