@@ -55,7 +55,8 @@ JSON key.
 The project admin is responsible for:
 
 1. Creating the `jasonjava-windows` service account.
-2. Granting it only `roles/pubsub.subscriber` on that subscription.
+2. Granting it `roles/pubsub.subscriber` on that subscription and
+   `roles/pubsub.publisher` on the `asphalt_task_results` topic.
 3. Providing its JSON key securely.
 
 Save the key on the PC with this exact path:

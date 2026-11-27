@@ -75,7 +75,8 @@ playback device; if already muted it restores the volume to 35% and unmutes.
 - A Pub/Sub pull subscription attached to `asphalt_legend_topic`. The default
   subscription name is `asphalt_legend_windows`.
 - A dedicated Google service account with only
-  `roles/pubsub.subscriber` on that subscription.
+  `roles/pubsub.subscriber` on that subscription and
+  `roles/pubsub.publisher` on the `asphalt_task_results` topic.
 - A service-account JSON key stored outside this repository.
 
 Create the subscription once (from a machine with the Google Cloud CLI and

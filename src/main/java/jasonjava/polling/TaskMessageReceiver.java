@@ -5,8 +5,11 @@ import com.google.cloud.pubsub.v1.MessageReceiver;
 import com.google.pubsub.v1.PubsubMessage;
 import jasonjava.handler.TaskCommand;
 import jasonjava.handler.TaskHandler;
+import jasonjava.handler.TaskType;
+import jasonjava.handler.RefillTracker;
 
 import java.io.IOException;
+import java.util.UUID;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -15,17 +18,26 @@ public final class TaskMessageReceiver implements MessageReceiver {
 
     private final TaskMessageParser parser;
     private final TaskHandler handler;
+    private final RefillTracker refillTracker;
 
     public TaskMessageReceiver(TaskMessageParser parser, TaskHandler handler) {
+        this(parser, handler, null);
+    }
+
+    public TaskMessageReceiver(TaskMessageParser parser, TaskHandler handler, RefillTracker refillTracker) {
         this.parser = parser;
         this.handler = handler;
+        this.refillTracker = refillTracker;
     }
 
     @Override
     public void receiveMessage(PubsubMessage message, AckReplyConsumer consumer) {
         final TaskCommand task;
+        final UUID refillId;
         try {
             task = parser.parse(message.getData().toByteArray());
+            String id = message.getAttributesMap().get("task_id");
+            refillId = task.type() == TaskType.REFILL_ADS && id != null ? UUID.fromString(id) : null;
         } catch (IOException | RuntimeException exception) {
             LOGGER.log(
                     Level.WARNING,
@@ -38,9 +50,17 @@ public final class TaskMessageReceiver implements MessageReceiver {
 
         try {
             LOGGER.info(() -> "Running " + task.type() + " from message " + message.getMessageId());
-            handler.handle(task);
+            if (refillId == null) {
+                handler.handle(task);
+                LOGGER.info(() -> "Completed " + task.type() + " from message " + message.getMessageId());
+            } else {
+                if (refillTracker == null) {
+                    throw new IllegalStateException("Tracked refill requires a result publisher");
+                }
+                refillTracker.run(refillId, task, handler);
+                LOGGER.info(() -> "Published refill result for " + refillId);
+            }
             consumer.ack();
-            LOGGER.info(() -> "Completed " + task.type() + " from message " + message.getMessageId());
         } catch (Exception exception) {
             LOGGER.log(
                     Level.SEVERE,

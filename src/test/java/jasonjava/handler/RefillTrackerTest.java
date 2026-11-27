@@ -1,0 +1,56 @@
+package jasonjava.handler;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+class RefillTrackerTest {
+    @TempDir Path directory;
+
+    @Test
+    void retriesReportingWithoutExecutingRefillAgain() throws Exception {
+        UUID id = UUID.randomUUID();
+        TaskCommand refill = new TaskCommand(TaskType.REFILL_ADS, 8);
+        AtomicInteger executions = new AtomicInteger();
+        TaskHandler handler = handler(executions);
+        RefillTracker offline = new RefillTracker(directory, result -> {
+            if ("SUCCEEDED".equals(result.status())) throw new IOException("Publish failed");
+        });
+        assertThrows(IOException.class, () -> offline.run(id, refill, handler));
+
+        List<RefillTracker.Result> published = new ArrayList<>();
+        new RefillTracker(directory, published::add).run(id, refill, handler);
+
+        assertEquals(1, executions.get());
+        assertEquals(List.of(new RefillTracker.Result(id.toString(), "SUCCEEDED", null)), published);
+    }
+
+    @Test
+    void interruptedRefillReportsUnknownWithoutRepeatingIt() throws Exception {
+        UUID id = UUID.randomUUID();
+        Files.createFile(directory.resolve(id + ".started"));
+        AtomicInteger executions = new AtomicInteger();
+        List<RefillTracker.Result> published = new ArrayList<>();
+        new RefillTracker(directory, published::add).run(
+                id, new TaskCommand(TaskType.REFILL_ADS, 8), handler(executions));
+        assertEquals(0, executions.get());
+        assertEquals("UNKNOWN", published.get(0).status());
+    }
+
+    private TaskHandler handler(AtomicInteger executions) {
+        return new TaskHandler(Map.of(TaskType.REFILL_ADS, Path.of("refill.ps1")),
+                Duration.ofMinutes(10), (script, arguments, timeout) -> executions.incrementAndGet());
+    }
+}
