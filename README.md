@@ -72,8 +72,8 @@ playback device; if already muted it restores the volume to 35% and unmutes.
 ## Prerequisites
 
 - Windows 10/11 with Java 17 or newer.
-- A Pub/Sub pull subscription attached to `asphalt_legend_topic`. The default
-  subscription name is `asphalt_legend_windows`.
+- A Pub/Sub pull subscription attached to `asphalt_task_requests`. The default
+  subscription name is `asphalt_task_requests_sub`.
 - A dedicated Google service account with only
   `roles/pubsub.subscriber` on that subscription and
   `roles/pubsub.publisher` on the `asphalt_task_results` topic.
@@ -83,12 +83,12 @@ Create the subscription once (from a machine with the Google Cloud CLI and
 permission to administer Pub/Sub):
 
 ```powershell
-gcloud pubsub subscriptions create asphalt_legend_windows `
-  --topic=asphalt_legend_topic `
+gcloud pubsub subscriptions create asphalt_task_requests_sub `
+  --topic=asphalt_task_requests `
   --project=jasonapp-xm0830 `
   --ack-deadline=600
 
-gcloud pubsub subscriptions add-iam-policy-binding asphalt_legend_windows `
+gcloud pubsub subscriptions add-iam-policy-binding asphalt_task_requests_sub `
   --project=jasonapp-xm0830 `
   --member="serviceAccount:YOUR_WORKER_ACCOUNT@jasonapp-xm0830.iam.gserviceaccount.com" `
   --role="roles/pubsub.subscriber"

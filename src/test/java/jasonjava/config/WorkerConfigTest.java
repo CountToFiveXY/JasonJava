@@ -16,7 +16,7 @@ class WorkerConfigTest {
         WorkerConfig config = WorkerConfig.windowsDefaults();
 
         assertEquals(
-                ProjectSubscriptionName.of("jasonapp-xm0830", "asphalt_legend_windows"),
+                ProjectSubscriptionName.of("jasonapp-xm0830", "asphalt_task_requests_sub"),
                 config.subscription()
         );
         assertEquals(

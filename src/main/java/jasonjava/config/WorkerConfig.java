@@ -14,7 +14,7 @@ public record WorkerConfig(
         Duration scriptTimeout
 ) {
     private static final String PROJECT_ID = "jasonapp-xm0830";
-    private static final String SUBSCRIPTION_ID = "asphalt_legend_windows";
+    private static final String SUBSCRIPTION_ID = "asphalt_task_requests_sub";
     private static final Path RESET_SCRIPT = script("reset.ps1");
     private static final Path REFILL_ADS_SCRIPT = script("refill-ads.ps1");
     private static final Path START_GAME_SCRIPT = script("start-game.ps1");

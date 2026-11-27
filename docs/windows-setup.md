@@ -111,7 +111,7 @@ scripts\refill-ads.ps1
 ## 6. Test it
 
 From Google Cloud Console, publish this message to
-`asphalt_legend_topic`:
+`asphalt_task_requests`:
 
 ```json
 {"type":"RESET"}
