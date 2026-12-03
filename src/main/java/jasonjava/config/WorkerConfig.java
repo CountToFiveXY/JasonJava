@@ -16,6 +16,7 @@ public record WorkerConfig(
     private static final String PROJECT_ID = "jasonapp-xm0830";
     private static final String SUBSCRIPTION_ID = "asphalt_task_requests_sub";
     private static final Path RESET_SCRIPT = script("reset.ps1");
+    private static final Path PACKS_SCRIPT = script("open-packs.ps1");
     private static final Path REFILL_ADS_SCRIPT = script("refill-ads.ps1");
     private static final Path START_GAME_SCRIPT = script("start-game.ps1");
     private static final Path CLOSE_GAME_SCRIPT = script("close-game.ps1");
@@ -29,6 +30,7 @@ public record WorkerConfig(
                 Map.of(
                         TaskType.RESET, RESET_SCRIPT,
                         TaskType.REFILL_ADS, REFILL_ADS_SCRIPT,
+                        TaskType.PACKS, PACKS_SCRIPT,
                         TaskType.START_GAME, START_GAME_SCRIPT,
                         TaskType.CLOSE_GAME, CLOSE_GAME_SCRIPT,
                         TaskType.WINDOW, WINDOW_SCRIPT,
