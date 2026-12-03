@@ -38,7 +38,7 @@ public final class TaskMessageReceiver implements MessageReceiver {
             task = parser.parse(message.getData().toByteArray());
             String id = message.getAttributesMap().get("task_id");
             boolean tracked = switch (task.type()) {
-                case REFILL_ADS, START_GAME, WINDOW, RESET, CLOSE_GAME -> true;
+                case REFILL_ADS, PACKS, START_GAME, WINDOW, RESET, CLOSE_GAME -> true;
                 default -> false;
             };
             taskId = tracked && id != null ? UUID.fromString(id) : null;

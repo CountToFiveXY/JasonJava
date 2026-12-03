@@ -177,3 +177,10 @@ Get-Content "$env:USERPROFILE\Documents\JasonApp\Logs\jasonjava-0.log" -Tail 100
 ```
 
 Look for `Running RESET` followed by `Completed RESET`.
+
+
+### PACKS
+
+Send `{"type":"PACKS"}` to launch `scripts/exe/open_packs.exe`. This path is
+reserved for the packs executable. Until the executable is supplied, the
+worker reports a missing executable error for this task.
