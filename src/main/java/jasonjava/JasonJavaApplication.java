@@ -28,6 +28,9 @@ public final class JasonJavaApplication {
     public static void main(String[] args) {
         Publisher publisher = null;
         try {
+            if ("1".equals(System.getenv("JASON_CLOUD_LOGGING"))) {
+                CloudLogHandler.install();
+            }
             WorkerConfig config = WorkerConfig.windowsDefaults();
             config.scripts().values().forEach(WindowsScriptExecutor::commandFor);
             TaskHandler handler = new TaskHandler(

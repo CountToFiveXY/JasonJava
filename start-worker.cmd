@@ -34,14 +34,6 @@ if errorlevel 1 (
 )
 
 echo Starting JasonJava...
-set "JASONJAVA_LOG_DIR=%USERPROFILE%\Documents\JasonApp\Logs"
-if not exist "%JASONJAVA_LOG_DIR%" mkdir "%JASONJAVA_LOG_DIR%"
-if errorlevel 1 (
-  echo Could not create log directory:
-  echo %JASONJAVA_LOG_DIR%
-  pause
-  exit /b 1
-)
 powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%~dp0scripts\start-worker-background.ps1"
 if errorlevel 1 (
   echo Could not start JasonJava. Check the logs above.
