@@ -5,8 +5,8 @@ try {
     $java = (Get-Command javaw.exe -CommandType Application -ErrorAction Stop).Source
     $arguments = '-Xms16m -Xmx128m'
     $output = @{}
-    $logDestination = 'Google Cloud Logs Explorer (jasonjava)'
-    if ($env:JASON_CLOUD_LOGGING -ne '1') {
+    $logDestination = 'Google Cloud Storage (java folder)'
+    if ([string]::IsNullOrWhiteSpace($env:JASON_LOG_STORAGE_BUCKET)) {
         $logs = Join-Path $env:USERPROFILE 'Documents\JasonApp\Logs'
         New-Item -ItemType Directory -Path $logs -Force | Out-Null
         $arguments += ' -Djava.util.logging.config.file=config\logging.properties'
