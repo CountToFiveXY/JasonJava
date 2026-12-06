@@ -64,6 +64,7 @@ public static class JasonAudio
         [PreserveSig]
         int SetMasterVolumeLevelScalar(float level, ref Guid eventContext);
         int GetMasterVolumeLevel(out float levelDb);
+        [PreserveSig]
         int GetMasterVolumeLevelScalar(out float level);
         int SetChannelVolumeLevel(uint channel, float levelDb, ref Guid eventContext);
         int SetChannelVolumeLevelScalar(uint channel, float level, ref Guid eventContext);
@@ -80,11 +81,9 @@ public static class JasonAudio
         int GetVolumeRange(out float minimumDb, out float maximumDb, out float incrementDb);
     }
 
-    public static string ToggleMute(float restoredVolume)
+    // A null target reads the current audible volume.
+    public static float PlaybackVolume(float? target)
     {
-        if (restoredVolume < 0.0f || restoredVolume > 1.0f)
-            throw new ArgumentOutOfRangeException("restoredVolume");
-
         IMMDeviceEnumerator enumerator = null;
         IMMDevice device = null;
         IAudioEndpointVolume endpoint = null;
@@ -101,20 +100,19 @@ public static class JasonAudio
                 device.Activate(ref interfaceId, CLSCTX.All, IntPtr.Zero, out endpointObject));
             endpoint = (IAudioEndpointVolume)endpointObject;
 
-            bool muted;
-            Marshal.ThrowExceptionForHR(endpoint.GetMute(out muted));
-            Guid eventContext = Guid.Empty;
-
-            if (muted)
+            if (!target.HasValue)
             {
-                Marshal.ThrowExceptionForHR(
-                    endpoint.SetMasterVolumeLevelScalar(restoredVolume, ref eventContext));
-                Marshal.ThrowExceptionForHR(endpoint.SetMute(false, ref eventContext));
-                return "RESTORED";
+                bool muted;
+                float volume;
+                Marshal.ThrowExceptionForHR(endpoint.GetMute(out muted));
+                Marshal.ThrowExceptionForHR(endpoint.GetMasterVolumeLevelScalar(out volume));
+                return muted ? 0.0f : volume;
             }
 
-            Marshal.ThrowExceptionForHR(endpoint.SetMute(true, ref eventContext));
-            return "MUTED";
+            Guid eventContext = Guid.Empty;
+            Marshal.ThrowExceptionForHR(endpoint.SetMasterVolumeLevelScalar(target.Value, ref eventContext));
+            Marshal.ThrowExceptionForHR(endpoint.SetMute(false, ref eventContext));
+            return target.Value;
         }
         finally
         {
@@ -126,13 +124,44 @@ public static class JasonAudio
 }
 '@
 
-try {
-    $result = [JasonAudio]::ToggleMute(0.35)
-    if ($result -eq 'MUTED') {
-        Write-Output 'Default playback device muted.'
-    } else {
-        Write-Output 'Default playback device restored to 35% and unmuted.'
+function Set-ScreenBrightness([byte]$Brightness) {
+    $result = Invoke-CimMethod -InputObject $brightnessControl -MethodName WmiSetBrightness -Arguments @{
+        Timeout = [uint32]0
+        Brightness = $Brightness
     }
+    if ($result.ReturnValue -ne 0) {
+        throw "Setting display brightness failed with WMI code $($result.ReturnValue)."
+    }
+}
+
+try {
+    $monitor = Get-CimInstance -Namespace 'root\wmi' -ClassName WmiMonitorBrightness |
+        Where-Object Active | Select-Object -First 1
+    if (-not $monitor) {
+        throw 'No active display exposes Windows WMI brightness control.'
+    }
+
+    $brightnessControl = Get-CimInstance -Namespace 'root\wmi' -ClassName WmiMonitorBrightnessMethods |
+        Where-Object { $_.Active -and $_.InstanceName -eq $monitor.InstanceName } |
+        Select-Object -First 1
+    if (-not $brightnessControl) {
+        throw 'No brightness control was found for the active display.'
+    }
+
+    $currentVolume = [JasonAudio]::PlaybackVolume($null)
+    $gameBrightness = $monitor.Level | Sort-Object { [Math]::Abs([int]$_ - 10) } | Select-Object -First 1
+    $isGameMode = ($monitor.CurrentBrightness -eq $gameBrightness) -and ([Math]::Round($currentVolume * 100) -eq 5)
+    $brightness = if ($isGameMode) { 100 } else { $gameBrightness }
+    $volumePercent = if ($isGameMode) { 30 } else { 5 }
+
+    Set-ScreenBrightness $brightness
+    try {
+        [void][JasonAudio]::PlaybackVolume([single]($volumePercent / 100))
+    } catch {
+        Set-ScreenBrightness $monitor.CurrentBrightness
+        throw
+    }
+    Write-Output "Display brightness set to ${brightness}% and playback volume to ${volumePercent}%."
 } catch {
     Write-Error $_ -ErrorAction Continue
     exit 1
