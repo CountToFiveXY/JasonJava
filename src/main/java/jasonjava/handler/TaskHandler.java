@@ -26,7 +26,7 @@ public final class TaskHandler {
         if (script == null) {
             throw new IllegalArgumentException("No script configured for task " + task.type());
         }
-        List<String> arguments = task.type() == TaskType.REFILL_ADS
+        List<String> arguments = task.type() == TaskType.REFILL_ADS || task.type() == TaskType.EVENT
                 ? List.of("-Repeat", Integer.toString(task.repeat()))
                 : List.of();
         LOGGER.info(() -> "Running script " + script + " for event " + task.type()

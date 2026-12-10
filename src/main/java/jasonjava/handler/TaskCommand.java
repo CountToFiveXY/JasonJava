@@ -5,11 +5,12 @@ import java.util.Objects;
 public record TaskCommand(TaskType type, int repeat) {
     public TaskCommand {
         Objects.requireNonNull(type, "type");
-        if (type != TaskType.REFILL_ADS && repeat != 1) {
+        boolean supportsRepeat = type == TaskType.REFILL_ADS || type == TaskType.EVENT;
+        if (!supportsRepeat && repeat != 1) {
             throw new IllegalArgumentException(type + " does not support repeat");
         }
-        if (type == TaskType.REFILL_ADS && (repeat < 1 || repeat > 99)) {
-            throw new IllegalArgumentException("REFILL_ADS repeat must be between 1 and 99");
+        if (supportsRepeat && (repeat < 1 || repeat > 99)) {
+            throw new IllegalArgumentException(type + " repeat must be between 1 and 99");
         }
     }
 

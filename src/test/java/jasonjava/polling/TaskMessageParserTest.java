@@ -28,7 +28,8 @@ class TaskMessageParserTest {
         assertEquals(TaskCommand.startGame(), parse("{\"type\":\"START_GAME\"}"));
         assertEquals(TaskCommand.closeGame(), parse("{\"type\":\"CLOSE_GAME\"}"));
         assertEquals(TaskCommand.window(), parse("{\"type\":\"WINDOW\"}"));
-        assertEquals(new TaskCommand(TaskType.EVENT, 1), parse("{\"type\":\"EVENT\"}"));
+        assertEquals(new TaskCommand(TaskType.EVENT, 12), parse("{\"type\":\"EVENT\",\"repeat\":12}"));
+        assertEquals(new TaskCommand(TaskType.EVENT, 8), parse("{\"type\":\"EVENT\"}"));
         assertEquals(new TaskCommand(TaskType.PACKS, 1), parse("{\"type\":\"PACKS\"}"));
         assertEquals(TaskCommand.mute(), parse("{\"type\":\"MUTE\"}"));
     }

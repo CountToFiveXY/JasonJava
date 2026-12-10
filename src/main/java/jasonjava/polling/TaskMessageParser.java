@@ -24,10 +24,9 @@ public final class TaskMessageParser {
             case START_GAME -> withoutRepeat(message, TaskCommand.startGame());
             case CLOSE_GAME -> withoutRepeat(message, TaskCommand.closeGame());
             case WINDOW -> withoutRepeat(message, TaskCommand.window());
-            case EVENT -> withoutRepeat(message, new TaskCommand(TaskType.EVENT, 1));
             case PACKS -> withoutRepeat(message, new TaskCommand(TaskType.PACKS, 1));
             case MUTE -> withoutRepeat(message, TaskCommand.mute());
-            case REFILL_ADS -> refillAds(message);
+            case REFILL_ADS, EVENT -> withRepeat(message);
         };
     }
 
@@ -38,12 +37,12 @@ public final class TaskMessageParser {
         return command;
     }
 
-    private TaskCommand refillAds(TaskMessage message) throws IOException {
+    private TaskCommand withRepeat(TaskMessage message) throws IOException {
         int repeat = message.repeat() == null ? 8 : message.repeat();
         if (repeat < 1 || repeat > 99) {
-            throw new IOException("REFILL_ADS repeat must be between 1 and 99");
+            throw new IOException(message.type() + " repeat must be between 1 and 99");
         }
-        return new TaskCommand(TaskType.REFILL_ADS, repeat);
+        return new TaskCommand(message.type(), repeat);
     }
 
     private record TaskMessage(TaskType type, Integer repeat) {
