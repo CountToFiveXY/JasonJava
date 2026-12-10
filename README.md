@@ -66,8 +66,9 @@ A failed run stops the task. Compile the EXE to play one ad per launch.
 and `VerifyClosed` stages from `scripts/reset.ps1`.
 `WINDOW` launches the placeholder `scripts/window.ps1`; replace
 `scripts/exe/window.exe` and fill in the execution logic later.
-`MUTE` launches `scripts/mute.ps1`. If audio is active it mutes the default
-playback device; if already muted it restores the volume to 35% and unmutes.
+`MUTE` launches `scripts/mute.ps1`. If display brightness is 10% and audible
+volume rounds to 5%, it sets brightness to 100% and volume to 30%. Otherwise,
+it sets brightness to 10% and volume to 5%. Both presets unmute playback.
 
 ## Prerequisites
 

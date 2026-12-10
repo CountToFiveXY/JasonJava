@@ -149,9 +149,8 @@ try {
     }
 
     $currentVolume = [JasonAudio]::PlaybackVolume($null)
-    $gameBrightness = $monitor.Level | Sort-Object { [Math]::Abs([int]$_ - 10) } | Select-Object -First 1
-    $isGameMode = ($monitor.CurrentBrightness -eq $gameBrightness) -and ([Math]::Round($currentVolume * 100) -eq 5)
-    $brightness = if ($isGameMode) { 100 } else { $gameBrightness }
+    $isGameMode = ($monitor.CurrentBrightness -eq 10) -and ([Math]::Round($currentVolume * 100) -eq 5)
+    $brightness = if ($isGameMode) { 100 } else { 10 }
     $volumePercent = if ($isGameMode) { 30 } else { 5 }
 
     Set-ScreenBrightness $brightness
