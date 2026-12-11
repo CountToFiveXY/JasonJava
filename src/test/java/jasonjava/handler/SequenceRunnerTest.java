@@ -87,6 +87,22 @@ class SequenceRunnerTest {
     }
 
     @Test
+    void reportsTheSavedDeadlineForWaitCountdowns() throws Exception {
+        UUID id = UUID.randomUUID();
+        Files.writeString(directory.resolve(id + ".json"), """
+                {"id":"%s","steps":[{"task":null,"seconds":90}],"cursor":0,
+                 "revision":2,"acceptedAt":1,"status":"RUNNING","executing":false,
+                 "waitUntil":1760000090000,"error":null}
+                """.formatted(id));
+        List<SequenceRunner.Result> reports = new ArrayList<>();
+        try (var runner = new SequenceRunner(directory, null, reports::add)) {
+            runner.report();
+        }
+        assertEquals("Wait 90s", reports.get(0).current_step());
+        assertEquals(java.time.Instant.ofEpochMilli(1760000090000L).toString(), reports.get(0).wait_until());
+    }
+
+    @Test
     void resumesAnExpiredWaitAndReportsTheExactFailedStep() throws Exception {
         UUID id = UUID.randomUUID();
         Files.writeString(directory.resolve(id + ".json"), """

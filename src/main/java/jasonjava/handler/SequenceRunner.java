@@ -26,7 +26,7 @@ public final class SequenceRunner implements AutoCloseable {
     private static final ObjectMapper JSON = new ObjectMapper();
 
     public record Result(String task_id, String status, String error, int sequence_revision,
-                         int completed_steps, String current_step) {}
+                         int completed_steps, String current_step, String wait_until) {}
 
     @FunctionalInterface
     public interface ResultPublisher {
@@ -51,7 +51,8 @@ public final class SequenceRunner implements AutoCloseable {
 
         Result result() {
             return new Result(id.toString(), status, error, revision, cursor,
-                    cursor < steps.size() ? steps.get(cursor).label() : null);
+                    cursor < steps.size() ? steps.get(cursor).label() : null,
+                    waitUntil > 0 ? Instant.ofEpochMilli(waitUntil).toString() : null);
         }
     }
 
