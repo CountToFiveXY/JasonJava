@@ -38,14 +38,14 @@ Window publishes:
 {"type":"WINDOW"}
 ```
 
-Mute publishes:
+Game Mode publishes to `windows_operations`:
 
 ```json
-{"type":"MUTE"}
+{"type":"GAME_MODE"}
 ```
 
 The worker supports `RESET`, `REFILL_ADS`, `START_GAME`, `CLOSE_GAME`, and
-`WINDOW`, and `MUTE`. The message never supplies a path or command; each task
+`WINDOW`, and `GAME_MODE`. The message never supplies a path or command; each task
 maps to a repository PowerShell script in `WorkerConfig`.
 
 ## Code layout
@@ -66,7 +66,7 @@ A failed run stops the task. Compile the EXE to play one ad per launch.
 and `VerifyClosed` stages from `scripts/reset.ps1`.
 `WINDOW` launches the placeholder `scripts/window.ps1`; replace
 `scripts/exe/window.exe` and fill in the execution logic later.
-`MUTE` launches `scripts/mute.ps1`. If display brightness is 10% and audible
+`GAME_MODE` launches `scripts/mute.ps1`. If display brightness is 10% and audible
 volume rounds to 5%, it sets brightness to 100% and volume to 30%. Otherwise,
 it sets brightness to 10% and volume to 5%. Both presets unmute playback.
 
@@ -75,8 +75,10 @@ it sets brightness to 10% and volume to 5%. Both presets unmute playback.
 - Windows 10/11 with Java 17 or newer.
 - A Pub/Sub pull subscription attached to `asphalt_task_requests`. The default
   subscription name is `asphalt_task_requests_sub`.
+- A separate pull subscription, `windows_operations_sub`, attached to
+  `windows_operations`. Game Mode runs there while game commands stay serial.
 - A dedicated Google service account with only
-  `roles/pubsub.subscriber` on that subscription and
+  `roles/pubsub.subscriber` on both subscriptions and
   `roles/pubsub.publisher` on the `asphalt_task_results` topic.
 - A service-account JSON key stored outside this repository.
 
@@ -125,7 +127,7 @@ Logs are stored outside the repository in the Windows user's
 Each script runs with the `scripts` directory as its working directory, and its
 output is written to the worker's console.
 
-The worker processes only one message at a time. It acknowledges a message
+Each subscription processes one message at a time. The worker acknowledges a message
 after the script exits with code `0`; a timeout or non-zero exit is negatively
 acknowledged and can be delivered again. Because Pub/Sub is at-least-once,
 scripts should be safe to retry. Invalid JSON and unsupported task types are

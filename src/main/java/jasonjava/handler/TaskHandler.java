@@ -14,6 +14,8 @@ public final class TaskHandler {
     private final Map<TaskType, Path> scripts;
     private final Duration timeout;
     private final ScriptExecutor executor;
+    private final Object gameModeLock = new Object();
+    private final Object gameCommandsLock = new Object();
 
     public TaskHandler(Map<TaskType, Path> scripts, Duration timeout, ScriptExecutor executor) {
         this.scripts = scripts;
@@ -21,7 +23,15 @@ public final class TaskHandler {
         this.executor = executor;
     }
 
-    public synchronized void handle(TaskCommand task) throws Exception {
+    public void handle(TaskCommand task) throws Exception {
+        // Old publishers can still leave Game Mode messages on the general subscription.
+        Object lock = task.type() == TaskType.GAME_MODE ? gameModeLock : gameCommandsLock;
+        synchronized (lock) {
+            execute(task);
+        }
+    }
+
+    private void execute(TaskCommand task) throws Exception {
         Path script = scripts.get(task.type());
         if (script == null) {
             throw new IllegalArgumentException("No script configured for task " + task.type());

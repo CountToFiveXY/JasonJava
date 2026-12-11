@@ -96,7 +96,7 @@ class TaskMessageReceiverTest {
         RecordingExecutor executor = new RecordingExecutor(false);
         RecordingConsumer consumer = new RecordingConsumer();
 
-        receiver(executor).receiveMessage(message("{\"type\":\"MUTE\"}"), consumer);
+        receiver(executor).receiveMessage(message("{\"type\":\"GAME_MODE\"}"), consumer);
 
         assertEquals(Path.of("mute.ps1"), executor.executed);
         assertEquals(List.of(), executor.arguments);
@@ -165,7 +165,7 @@ class TaskMessageReceiverTest {
                         TaskType.START_GAME, Path.of("start-game.ps1"),
                         TaskType.CLOSE_GAME, Path.of("close-game.ps1"),
                         TaskType.WINDOW, Path.of("window.ps1"),
-                        TaskType.MUTE, Path.of("mute.ps1")
+                        TaskType.GAME_MODE, Path.of("mute.ps1")
                 ),
                 Duration.ofSeconds(30),
                 executor

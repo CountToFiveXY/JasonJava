@@ -1,11 +1,13 @@
 package jasonjava;
 
+import com.google.api.core.ApiService;
 import com.google.api.gax.batching.FlowControlSettings;
 import com.google.api.gax.batching.FlowController;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.cloud.pubsub.v1.Publisher;
 import com.google.cloud.pubsub.v1.Subscriber;
 import com.google.protobuf.ByteString;
+import com.google.pubsub.v1.ProjectSubscriptionName;
 import com.google.pubsub.v1.PubsubMessage;
 import com.google.pubsub.v1.TopicName;
 import jasonjava.config.WorkerConfig;
@@ -16,6 +18,8 @@ import jasonjava.polling.TaskMessageParser;
 import jasonjava.polling.TaskMessageReceiver;
 
 import java.nio.file.Path;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -48,19 +52,33 @@ public final class JasonJavaApplication {
                             .build()).get(10, TimeUnit.SECONDS)
             );
             TaskMessageReceiver receiver = new TaskMessageReceiver(new TaskMessageParser(), handler, tracker);
-            FlowControlSettings flowControl = FlowControlSettings.newBuilder()
-                    .setMaxOutstandingElementCount(1L)
-                    .setLimitExceededBehavior(FlowController.LimitExceededBehavior.Block)
-                    .build();
-            Subscriber subscriber = Subscriber.newBuilder(config.subscription(), receiver)
-                    .setFlowControlSettings(flowControl)
-                    .setParallelPullCount(1)
-                    .build();
+            List<Subscriber> subscribers = List.of(
+                    subscriberFor(config.subscription(), receiver),
+                    subscriberFor(config.windowsOperationsSubscription(), receiver)
+            );
+            CompletableFuture<Void> stopped = new CompletableFuture<>();
+            ApiService.Listener listener = new ApiService.Listener() {
+                @Override
+                public void failed(ApiService.State from, Throwable failure) {
+                    stopped.completeExceptionally(failure);
+                }
 
-            Runtime.getRuntime().addShutdownHook(new Thread(() -> stop(subscriber), "shutdown"));
-            subscriber.startAsync().awaitRunning();
-            LOGGER.info(() -> "JasonJava is listening on " + config.subscription());
-            subscriber.awaitTerminated();
+                @Override
+                public void terminated(ApiService.State from) {
+                    stopped.complete(null);
+                }
+            };
+            subscribers.forEach(subscriber -> subscriber.addListener(listener, Runnable::run));
+            Runtime.getRuntime().addShutdownHook(new Thread(() -> stop(subscribers), "shutdown"));
+            try {
+                subscribers.forEach(Subscriber::startAsync);
+                subscribers.forEach(Subscriber::awaitRunning);
+                LOGGER.info(() -> "JasonJava is listening on " + config.subscription()
+                        + " and " + config.windowsOperationsSubscription());
+                stopped.get();
+            } finally {
+                subscribers.forEach(Subscriber::stopAsync);
+            }
         } catch (Exception exception) {
             LOGGER.log(Level.SEVERE, "JasonJava stopped", exception);
             if (publisher != null) publisher.shutdown();
@@ -70,13 +88,26 @@ public final class JasonJavaApplication {
         }
     }
 
-    private static void stop(Subscriber subscriber) {
+    private static Subscriber subscriberFor(ProjectSubscriptionName subscription, TaskMessageReceiver receiver) {
+        FlowControlSettings flowControl = FlowControlSettings.newBuilder()
+                .setMaxOutstandingElementCount(1L)
+                .setLimitExceededBehavior(FlowController.LimitExceededBehavior.Block)
+                .build();
+        return Subscriber.newBuilder(subscription, receiver)
+                .setFlowControlSettings(flowControl)
+                .setParallelPullCount(1)
+                .build();
+    }
+
+    private static void stop(List<Subscriber> subscribers) {
         LOGGER.info("Stopping JasonJava");
-        subscriber.stopAsync();
-        try {
-            subscriber.awaitTerminated(30, TimeUnit.SECONDS);
-        } catch (Exception exception) {
-            LOGGER.log(Level.WARNING, "Subscriber did not stop cleanly", exception);
+        subscribers.forEach(Subscriber::stopAsync);
+        for (Subscriber subscriber : subscribers) {
+            try {
+                subscriber.awaitTerminated(30, TimeUnit.SECONDS);
+            } catch (Exception exception) {
+                LOGGER.log(Level.WARNING, "Subscriber did not stop cleanly", exception);
+            }
         }
     }
 }

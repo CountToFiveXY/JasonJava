@@ -41,7 +41,7 @@ class WorkerConfigTest {
         );
         assertEquals(
                 Path.of("scripts", "mute.ps1").toAbsolutePath().normalize(),
-                config.scripts().get(TaskType.MUTE)
+                config.scripts().get(TaskType.GAME_MODE)
         );
         assertTrue(config.scripts().values().stream().allMatch(path -> path.toFile().isFile()));
         assertEquals(Duration.ofMinutes(10), config.scriptTimeout());

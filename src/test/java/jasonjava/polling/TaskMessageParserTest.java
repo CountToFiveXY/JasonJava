@@ -31,7 +31,8 @@ class TaskMessageParserTest {
         assertEquals(new TaskCommand(TaskType.EVENT, 12), parse("{\"type\":\"EVENT\",\"repeat\":12}"));
         assertEquals(new TaskCommand(TaskType.EVENT, 8), parse("{\"type\":\"EVENT\"}"));
         assertEquals(new TaskCommand(TaskType.PACKS, 1), parse("{\"type\":\"PACKS\"}"));
-        assertEquals(TaskCommand.mute(), parse("{\"type\":\"MUTE\"}"));
+        assertEquals(TaskCommand.gameMode(), parse("{\"type\":\"GAME_MODE\"}"));
+        assertThrows(IOException.class, () -> parse("{\"type\":\"MUTE\"}"));
     }
 
     @Test
@@ -42,7 +43,7 @@ class TaskMessageParserTest {
         assertThrows(IOException.class, () -> parse("{\"type\":\"START_GAME\",\"repeat\":8}"));
         assertThrows(IOException.class, () -> parse("{\"type\":\"CLOSE_GAME\",\"repeat\":8}"));
         assertThrows(IOException.class, () -> parse("{\"type\":\"WINDOW\",\"repeat\":8}"));
-        assertThrows(IOException.class, () -> parse("{\"type\":\"MUTE\",\"repeat\":8}"));
+        assertThrows(IOException.class, () -> parse("{\"type\":\"GAME_MODE\",\"repeat\":8}"));
         assertThrows(IOException.class, () -> parse("{\"type\":\"REFILL_ADS\",\"repeat\":0}"));
         assertThrows(IOException.class, () -> parse("{\"type\":\"REFILL_ADS\",\"repeat\":100}"));
         assertThrows(IOException.class, () -> parse("{}"));

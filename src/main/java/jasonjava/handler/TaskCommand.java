@@ -30,7 +30,7 @@ public record TaskCommand(TaskType type, int repeat) {
         return new TaskCommand(TaskType.WINDOW, 1);
     }
 
-    public static TaskCommand mute() {
-        return new TaskCommand(TaskType.MUTE, 1);
+    public static TaskCommand gameMode() {
+        return new TaskCommand(TaskType.GAME_MODE, 1);
     }
 }

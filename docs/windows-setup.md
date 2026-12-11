@@ -55,7 +55,7 @@ JSON key.
 The project admin is responsible for:
 
 1. Creating the `jasonjava-windows` service account.
-2. Granting it `roles/pubsub.subscriber` on that subscription and
+2. Granting it `roles/pubsub.subscriber` on `asphalt_task_requests_sub` and `windows_operations_sub` and
    `roles/pubsub.publisher` on the `asphalt_task_results` topic.
 3. Providing its JSON key securely.
 
@@ -153,10 +153,10 @@ Window can be tested with:
 This runs the placeholder `scripts\window.ps1`. Replace
 `scripts\exe\window.exe` with the compiled executable when it is ready.
 
-Mute can be tested with:
+Publish this message to `windows_operations` to test Game Mode:
 
 ```json
-{"type":"MUTE"}
+{"type":"GAME_MODE"}
 ```
 
 This toggles the default playback device: active audio becomes muted; muted
