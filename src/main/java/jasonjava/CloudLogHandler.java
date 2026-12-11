@@ -44,8 +44,8 @@ final class CloudLogHandler extends Handler {
     }
 
     static void install() throws IOException {
-        String bucket = System.getenv("JASON_LOG_STORAGE_BUCKET");
-        if (bucket == null || bucket.isBlank()) return;
+        String bucket = System.getenv().getOrDefault("JASON_LOG_STORAGE_BUCKET", "jasonapp_logs");
+        if (bucket.isBlank()) return;
 
         CloudLogHandler handler = new CloudLogHandler(bucket);
         LOGGER.addHandler(handler);
@@ -83,7 +83,7 @@ final class CloudLogHandler extends Handler {
                     if (storage == null) {
                         storage = StorageOptions.newBuilder().setProjectId("jasonapp-xm0830").build().getService();
                     }
-                    BlobInfo blob = BlobInfo.newBuilder(bucket, "java/" + name)
+                    BlobInfo blob = BlobInfo.newBuilder(bucket, "jasonjava-" + name)
                             .setContentType("text/plain; charset=utf-8").build();
                     try {
                         storage.createFrom(blob, path, Storage.BlobWriteOption.doesNotExist());

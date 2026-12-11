@@ -5,7 +5,10 @@ try {
     $java = (Get-Command javaw.exe -CommandType Application -ErrorAction Stop).Source
     $arguments = '-Xms16m -Xmx128m'
     $output = @{}
-    $logDestination = 'Google Cloud Storage (java folder)'
+    if (-not (Test-Path Env:JASON_LOG_STORAGE_BUCKET)) {
+        $env:JASON_LOG_STORAGE_BUCKET = 'jasonapp_logs'
+    }
+    $logDestination = 'Google Cloud Storage (jasonjava hourly objects)'
     if ([string]::IsNullOrWhiteSpace($env:JASON_LOG_STORAGE_BUCKET)) {
         $logs = Join-Path $env:USERPROFILE 'Documents\JasonApp\Logs'
         New-Item -ItemType Directory -Path $logs -Force | Out-Null
