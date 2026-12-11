@@ -87,8 +87,8 @@ public final class SequenceRunner implements AutoCloseable {
 
     public static List<Step> parse(byte[] payload) throws IOException {
         JsonNode root = JSON.readTree(payload);
-        if (root == null || !"SEQUENCE".equals(root.path("type").asText())) {
-            throw new IOException("Expected SEQUENCE");
+        if (root == null || !"JOB".equals(root.path("type").asText())) {
+            throw new IOException("Expected JOB");
         }
         JsonNode entries = root.path("steps");
         if (!entries.isArray() || entries.isEmpty() || entries.size() > 1000) {

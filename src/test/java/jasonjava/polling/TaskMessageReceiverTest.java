@@ -31,8 +31,8 @@ class TaskMessageReceiverTest {
             throws IOException {
         UUID id = UUID.randomUUID();
         RecordingConsumer consumer = new RecordingConsumer();
-        PubsubMessage request = message("{\"type\":\"SEQUENCE\",\"steps\":[\"EVENT\",90]}").toBuilder()
-                .putAttributes("job_kind", "sequence")
+        PubsubMessage request = message("{\"type\":\"JOB\",\"steps\":[\"EVENT\",90]}").toBuilder()
+                .putAttributes("job_kind", "job")
                 .putAttributes("task_id", id.toString())
                 .build();
         try (var runner = new SequenceRunner(directory, null, result -> {})) {

@@ -22,7 +22,7 @@ class SequenceRunnerTest {
     @Test
     void savedJobRunsInOrderWithReportingOfflineAndDoesNotRepeatAfterRestart() throws Exception {
         var steps = SequenceRunner.parse("""
-                {"type":"SEQUENCE","steps":["EVENT","EVENT","REFILL_ADS","RESET","ROUTE"]}
+                {"type":"JOB","steps":["EVENT","EVENT","REFILL_ADS","RESET","ROUTE"]}
                 """.getBytes(StandardCharsets.UTF_8));
         UUID id = UUID.randomUUID();
         var executions = new ArrayList<String>();
@@ -73,9 +73,17 @@ class SequenceRunnerTest {
     @Test
     void validatesWaitsAndDisallowsStopAsASequenceStep() {
         for (String steps : List.of("[\"STOP\"]", "[86400,1]", "[0]", "[]")) {
-            byte[] payload = ("{\"type\":\"SEQUENCE\",\"steps\":" + steps + "}").getBytes(StandardCharsets.UTF_8);
+            byte[] payload = ("{\"type\":\"JOB\",\"steps\":" + steps + "}").getBytes(StandardCharsets.UTF_8);
             assertThrows(IOException.class, () -> SequenceRunner.parse(payload));
         }
+    }
+
+    @Test
+    void rejectsRetiredSequenceMessageType() {
+        byte[] payload = """
+                {"type":"SEQUENCE","steps":["EVENT"]}
+                """.getBytes(StandardCharsets.UTF_8);
+        assertThrows(IOException.class, () -> SequenceRunner.parse(payload));
     }
 
     @Test

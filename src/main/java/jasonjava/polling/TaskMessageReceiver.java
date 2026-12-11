@@ -44,7 +44,7 @@ public final class TaskMessageReceiver implements MessageReceiver {
 
     @Override
     public void receiveMessage(PubsubMessage message, AckReplyConsumer consumer) {
-        if ("sequence".equals(message.getAttributesMap().get("job_kind")) && sequences != null) {
+        if ("job".equals(message.getAttributesMap().get("job_kind")) && sequences != null) {
             receiveSequence(message, consumer);
             return;
         }
