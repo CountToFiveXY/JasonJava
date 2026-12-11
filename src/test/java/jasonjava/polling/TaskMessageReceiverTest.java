@@ -175,7 +175,7 @@ class TaskMessageReceiverTest {
         var results = new ArrayList<RefillTracker.Result>();
         var executor = new RecordingExecutor(false);
         var receiver = receiver(executor, new RefillTracker(journal, results::add));
-        for (var type : List.of(TaskType.START_GAME, TaskType.WINDOW, TaskType.RESET, TaskType.CLOSE_GAME)) {
+        for (var type : List.of(TaskType.START_GAME, TaskType.WINDOW, TaskType.RESET, TaskType.CLOSE_GAME, TaskType.ROUTE)) {
             results.clear();
             String id = UUID.randomUUID().toString();
             var command = message("{\"type\":\"" + type.name() + "\"}").toBuilder()
@@ -196,7 +196,7 @@ class TaskMessageReceiverTest {
         receiver.receiveMessage(message("{\"type\":\"RESET\"}"), consumer);
         assertEquals(1, consumer.acks);
         assertEquals(List.of(), results);
-        assertEquals(5, executor.executionCount);
+        assertEquals(6, executor.executionCount);
     }
 
     private TaskMessageReceiver receiver(RecordingExecutor executor) {
@@ -210,6 +210,7 @@ class TaskMessageReceiverTest {
                         TaskType.REFILL_ADS, Path.of("refill.ps1"),
                         TaskType.START_GAME, Path.of("start-game.ps1"),
                         TaskType.CLOSE_GAME, Path.of("close-game.ps1"),
+                        TaskType.ROUTE, Path.of("route.ps1"),
                         TaskType.WINDOW, Path.of("window.ps1"),
                         TaskType.GAME_MODE, Path.of("game-mode.ps1")
                 ),
