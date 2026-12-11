@@ -13,6 +13,7 @@ import com.google.pubsub.v1.TopicName;
 import jasonjava.config.WorkerConfig;
 import jasonjava.execution.WindowsScriptExecutor;
 import jasonjava.handler.RefillTracker;
+import jasonjava.handler.SequenceRunner;
 import jasonjava.handler.TaskHandler;
 import jasonjava.polling.TaskMessageParser;
 import jasonjava.polling.TaskMessageReceiver;
@@ -51,33 +52,14 @@ public final class JasonJavaApplication {
                             .setData(ByteString.copyFrom(json.writeValueAsBytes(result)))
                             .build()).get(10, TimeUnit.SECONDS)
             );
-            TaskMessageReceiver receiver = new TaskMessageReceiver(new TaskMessageParser(), handler, tracker);
-            List<Subscriber> subscribers = List.of(
-                    subscriberFor(config.subscription(), receiver),
-                    subscriberFor(config.windowsOperationsSubscription(), receiver)
-            );
-            CompletableFuture<Void> stopped = new CompletableFuture<>();
-            ApiService.Listener listener = new ApiService.Listener() {
-                @Override
-                public void failed(ApiService.State from, Throwable failure) {
-                    stopped.completeExceptionally(failure);
-                }
-
-                @Override
-                public void terminated(ApiService.State from) {
-                    stopped.complete(null);
-                }
-            };
-            subscribers.forEach(subscriber -> subscriber.addListener(listener, Runnable::run));
-            Runtime.getRuntime().addShutdownHook(new Thread(() -> stop(subscribers), "shutdown"));
-            try {
-                subscribers.forEach(Subscriber::startAsync);
-                subscribers.forEach(Subscriber::awaitRunning);
-                LOGGER.info(() -> "JasonJava is listening on " + config.subscription()
-                        + " and " + config.windowsOperationsSubscription());
-                stopped.get();
-            } finally {
-                subscribers.forEach(Subscriber::stopAsync);
+            try (SequenceRunner sequences = new SequenceRunner(
+                    Path.of(System.getProperty("user.home"), ".jasonjava", "sequences"),
+                    handler,
+                    result -> resultPublisher.publish(PubsubMessage.newBuilder()
+                            .setData(ByteString.copyFrom(json.writeValueAsBytes(result)))
+                            .build()).get(10, TimeUnit.SECONDS))) {
+                sequences.start();
+                listen(config, new TaskMessageReceiver(new TaskMessageParser(), handler, tracker, sequences));
             }
         } catch (Exception exception) {
             LOGGER.log(Level.SEVERE, "JasonJava stopped", exception);
@@ -85,6 +67,36 @@ public final class JasonJavaApplication {
             System.exit(1);
         } finally {
             if (publisher != null) publisher.shutdown();
+        }
+    }
+
+    private static void listen(WorkerConfig config, TaskMessageReceiver receiver) throws Exception {
+        List<Subscriber> subscribers = List.of(
+                subscriberFor(config.subscription(), receiver),
+                subscriberFor(config.windowsOperationsSubscription(), receiver)
+        );
+        CompletableFuture<Void> stopped = new CompletableFuture<>();
+        ApiService.Listener listener = new ApiService.Listener() {
+            @Override
+            public void failed(ApiService.State from, Throwable failure) {
+                stopped.completeExceptionally(failure);
+            }
+
+            @Override
+            public void terminated(ApiService.State from) {
+                stopped.complete(null);
+            }
+        };
+        subscribers.forEach(subscriber -> subscriber.addListener(listener, Runnable::run));
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> stop(subscribers), "shutdown"));
+        try {
+            subscribers.forEach(Subscriber::startAsync);
+            subscribers.forEach(Subscriber::awaitRunning);
+            LOGGER.info(() -> "JasonJava is listening on " + config.subscription()
+                    + " and " + config.windowsOperationsSubscription());
+            stopped.get();
+        } finally {
+            subscribers.forEach(Subscriber::stopAsync);
         }
     }
 

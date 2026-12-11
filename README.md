@@ -127,6 +127,8 @@ Logs are stored outside the repository in the Windows user's
 Each script runs with the `scripts` directory as its working directory, and its
 output is written to the worker's console.
 
+### Regular tasks and repeats
+
 JasonPython sends Event and Refill batches as separate request messages with
 `repeat: 1` and a stable `task_id` for each run. The 10-minute script timeout
 applies to each message. The existing worker protocol also handles older
@@ -140,6 +142,25 @@ Keep one active Windows worker per request subscription and preserve its
 local result directory across restarts so this deduplication remains effective.
 An untracked request is acknowledged on success and negatively acknowledged
 on execution failure. Invalid messages are acknowledged without execution.
+
+### Overnight batch actions
+
+JasonApp sends the complete sequence through JasonPython. The worker writes
+it to `%USERPROFILE%\.jasonjava\sequences` before acknowledging the request.
+Keep one worker active on the request subscription and preserve this directory
+across restarts. A redelivered job ID refers to the same saved job.
+
+The worker runs sequence jobs serially. Each action invokes its script once
+and gets the regular 10-minute timeout. The worker saves the wait deadline
+and the next step so they survive a restart. If it restarts during an action
+with an uncertain outcome, it reports `UNKNOWN` and stops the batch for review.
+Stop interrupts the active sequence, including a wait. Other queued jobs
+remain queued.
+
+A separate reporter publishes the latest saved progress to the existing
+`asphalt_task_results` topic and retries if publishing is unavailable. The Mac
+can sleep once the worker accepts the sequence. Keep Windows awake to run it,
+and update the worker before submitting the first batch action.
 
 ## Run continuously
 

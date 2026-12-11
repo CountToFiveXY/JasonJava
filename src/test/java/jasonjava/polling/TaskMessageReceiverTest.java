@@ -7,10 +7,12 @@ import jasonjava.execution.ScriptExecutor;
 import jasonjava.handler.TaskHandler;
 import jasonjava.handler.TaskType;
 import jasonjava.handler.RefillTracker;
+import jasonjava.handler.SequenceRunner;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -20,8 +22,27 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class TaskMessageReceiverTest {
+    @Test
+    void acknowledgesSequenceOnDurableAcceptanceWithoutWaitingForExecution(@TempDir Path directory)
+            throws IOException {
+        UUID id = UUID.randomUUID();
+        RecordingConsumer consumer = new RecordingConsumer();
+        PubsubMessage request = message("{\"type\":\"SEQUENCE\",\"steps\":[\"EVENT\",90]}").toBuilder()
+                .putAttributes("job_kind", "sequence")
+                .putAttributes("task_id", id.toString())
+                .build();
+        try (var runner = new SequenceRunner(directory, null, result -> {})) {
+            var receiver = new TaskMessageReceiver(new TaskMessageParser(), null, null, runner);
+            receiver.receiveMessage(request, consumer);
+            assertTrue(Files.isRegularFile(directory.resolve(id + ".json")));
+            assertEquals(1, consumer.acks);
+            assertEquals(0, consumer.nacks);
+        }
+    }
+
     @Test
     void acknowledgesOnlyAfterSuccessfulExecution() {
         RecordingExecutor executor = new RecordingExecutor(false);
