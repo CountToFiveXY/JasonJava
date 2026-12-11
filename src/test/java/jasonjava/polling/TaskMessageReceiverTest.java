@@ -98,7 +98,7 @@ class TaskMessageReceiverTest {
 
         receiver(executor).receiveMessage(message("{\"type\":\"GAME_MODE\"}"), consumer);
 
-        assertEquals(Path.of("mute.ps1"), executor.executed);
+        assertEquals(Path.of("game-mode.ps1"), executor.executed);
         assertEquals(List.of(), executor.arguments);
         assertEquals(1, executor.executionCount);
         assertEquals(1, consumer.acks);
@@ -165,7 +165,7 @@ class TaskMessageReceiverTest {
                         TaskType.START_GAME, Path.of("start-game.ps1"),
                         TaskType.CLOSE_GAME, Path.of("close-game.ps1"),
                         TaskType.WINDOW, Path.of("window.ps1"),
-                        TaskType.GAME_MODE, Path.of("mute.ps1")
+                        TaskType.GAME_MODE, Path.of("game-mode.ps1")
                 ),
                 Duration.ofSeconds(30),
                 executor

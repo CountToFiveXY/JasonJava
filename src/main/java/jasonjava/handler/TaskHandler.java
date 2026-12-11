@@ -4,6 +4,7 @@ import jasonjava.execution.ScriptExecutor;
 
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.logging.Logger;
@@ -17,6 +18,22 @@ public final class TaskHandler {
     private final Object gameModeLock = new Object();
     private final Object gameCommandsLock = new Object();
 
+    private final Object activeLock = new Object();
+    private Thread activeTask;
+    private Instant activeSince;
+    private boolean stopRequested;
+
+    public static final class TaskCancelled extends Exception {}
+
+    public void stopActiveTask(Instant requestedAt) {
+        synchronized (activeLock) {
+            if (activeTask != null && !stopRequested && !requestedAt.isBefore(activeSince)) {
+                stopRequested = true;
+                activeTask.interrupt();
+            }
+        }
+    }
+
     public TaskHandler(Map<TaskType, Path> scripts, Duration timeout, ScriptExecutor executor) {
         this.scripts = scripts;
         this.timeout = timeout;
@@ -24,10 +41,30 @@ public final class TaskHandler {
     }
 
     public void handle(TaskCommand task) throws Exception {
-        // Old publishers can still leave Game Mode messages on the general subscription.
-        Object lock = task.type() == TaskType.GAME_MODE ? gameModeLock : gameCommandsLock;
-        synchronized (lock) {
-            execute(task);
+        if (task.type() == TaskType.GAME_MODE) {
+            synchronized (gameModeLock) {
+                execute(task);
+            }
+            return;
+        }
+        synchronized (gameCommandsLock) {
+            synchronized (activeLock) {
+                activeTask = Thread.currentThread();
+                activeSince = Instant.now();
+                stopRequested = false;
+            }
+            try {
+                execute(task);
+            } catch (InterruptedException exception) {
+                throw new TaskCancelled();
+            } finally {
+                synchronized (activeLock) {
+                    activeTask = null;
+                    if (Thread.interrupted()) {
+                        throw new TaskCancelled();
+                    }
+                }
+            }
         }
     }
 

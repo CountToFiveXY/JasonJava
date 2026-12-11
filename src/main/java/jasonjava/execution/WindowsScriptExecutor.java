@@ -15,22 +15,45 @@ public final class WindowsScriptExecutor implements ScriptExecutor {
             List<String> arguments,
             Duration timeout
     ) throws IOException, InterruptedException {
+        if (Thread.interrupted()) {
+            throw new InterruptedException();
+        }
         List<String> command = commandFor(script, arguments);
         Process process = new ProcessBuilder(command)
                 .directory(script.getParent().toFile())
                 .inheritIO()
                 .start();
 
-        boolean finished = process.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS);
-        if (!finished) {
-            process.destroy();
-            if (!process.waitFor(5, TimeUnit.SECONDS)) {
+        try {
+            if (!process.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS)) {
+                process.destroy();
+                if (!process.waitFor(5, TimeUnit.SECONDS)) {
+                    process.destroyForcibly();
+                }
+                throw new IOException("Script timed out after " + timeout.toSeconds() + " seconds");
+            }
+            if (process.exitValue() != 0) {
+                throw new IOException("Script exited with code " + process.exitValue());
+            }
+        } catch (InterruptedException exception) {
+            if (process.isAlive()) {
+                // Kill the Windows script tree, including the macro executable it launched.
+                try {
+                    Process killer = new ProcessBuilder("taskkill.exe", "/PID", Long.toString(process.pid()),
+                            "/T", "/F").redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                            .redirectError(ProcessBuilder.Redirect.DISCARD).start();
+                    if (!killer.waitFor(5, TimeUnit.SECONDS)) {
+                        killer.destroyForcibly();
+                    }
+                } finally {
+                    process.descendants().forEach(ProcessHandle::destroyForcibly);
+                }
+            }
+            throw exception;
+        } finally {
+            if (process.isAlive()) {
                 process.destroyForcibly();
             }
-            throw new IOException("Script timed out after " + timeout.toSeconds() + " seconds");
-        }
-        if (process.exitValue() != 0) {
-            throw new IOException("Script exited with code " + process.exitValue());
         }
     }
 

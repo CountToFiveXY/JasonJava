@@ -59,6 +59,8 @@ public final class RefillTracker {
             try {
                 handler.handle(task);
                 result = new Result(id, "SUCCEEDED", null);
+            } catch (TaskHandler.TaskCancelled exception) {
+                result = new Result(id, "CANCELLED", null);
             } catch (Exception exception) {
                 LOGGER.log(Level.WARNING, task.type() + " failed for " + id, exception);
                 result = new Result(id, "FAILED", "The task script failed. See the Windows worker log.");

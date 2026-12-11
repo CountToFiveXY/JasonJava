@@ -38,7 +38,7 @@ public final class TaskMessageReceiver implements MessageReceiver {
             task = parser.parse(message.getData().toByteArray());
             String id = message.getAttributesMap().get("task_id");
             boolean tracked = switch (task.type()) {
-                case REFILL_ADS, PACKS, START_GAME, WINDOW, RESET, CLOSE_GAME -> true;
+                case REFILL_ADS, EVENT, PACKS, START_GAME, WINDOW, RESET, CLOSE_GAME -> true;
                 default -> false;
             };
             taskId = tracked && id != null ? UUID.fromString(id) : null;
@@ -54,7 +54,10 @@ public final class TaskMessageReceiver implements MessageReceiver {
 
         try {
             LOGGER.info(() -> "Received event " + task.type() + " from message " + message.getMessageId());
-            if (taskId == null) {
+            if (task.type() == TaskType.STOP) {
+                var published = message.getPublishTime();
+                handler.stopActiveTask(java.time.Instant.ofEpochSecond(published.getSeconds(), published.getNanos()));
+            } else if (taskId == null) {
                 handler.handle(task);
                 LOGGER.info(() -> "Completed " + task.type() + " from message " + message.getMessageId());
             } else {
@@ -64,6 +67,9 @@ public final class TaskMessageReceiver implements MessageReceiver {
                 refillTracker.run(taskId, task, handler);
                 LOGGER.info(() -> "Published " + task.type() + " result for " + taskId);
             }
+            consumer.ack();
+        } catch (TaskHandler.TaskCancelled exception) {
+            LOGGER.info(() -> "Cancelled " + task.type() + " from message " + message.getMessageId());
             consumer.ack();
         } catch (Exception exception) {
             LOGGER.log(

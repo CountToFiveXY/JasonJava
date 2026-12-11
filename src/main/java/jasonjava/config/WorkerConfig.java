@@ -22,7 +22,7 @@ public record WorkerConfig(
     private static final Path START_GAME_SCRIPT = script("start-game.ps1");
     private static final Path CLOSE_GAME_SCRIPT = script("close-game.ps1");
     private static final Path WINDOW_SCRIPT = script("window.ps1");
-    private static final Path GAME_MODE_SCRIPT = script("mute.ps1");
+    private static final Path GAME_MODE_SCRIPT = script("game-mode.ps1");
     private static final Duration SCRIPT_TIMEOUT = Duration.ofMinutes(10);
 
     public static WorkerConfig windowsDefaults() {
