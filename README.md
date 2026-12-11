@@ -134,6 +134,13 @@ JasonPython sends Event and Refill batches as separate request messages with
 applies to each message. The existing worker protocol also handles older
 messages containing the full repeat count.
 
+New Event and Refill runs use `<task_id>-r<number>` as their Pub/Sub request
+identifier. The worker uses it in lifecycle logs, script output, and the
+local run journal. It reports the same `run_id` with the parent `task_id`
+and UTC start and finish times through `asphalt_task_results`. Existing
+UUIDv5 requests retain their identifiers. Update this worker before enabling
+the new format in JasonPython.
+
 The worker acknowledges a tracked request after saving and publishing its
 final status to `asphalt_task_results`, including when the script fails or times
 out. A failed result publish triggers redelivery. The local claim and saved

@@ -15,6 +15,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -149,6 +150,27 @@ class TaskMessageReceiverTest {
     }
 
     @Test
+    void usesReadableRunIdForExecutionAndResults(@TempDir Path journal) {
+        var results = new ArrayList<RefillTracker.Result>();
+        var executor = new RecordingExecutor(false);
+        var receiver = receiver(executor, new RefillTracker(journal, results::add));
+        String parent = UUID.randomUUID().toString();
+        String runId = parent + "-r3";
+        var request = message("{\"type\":\"REFILL_ADS\",\"repeat\":1}").toBuilder()
+                .putAttributes("task_id", runId).build();
+        var consumer = new RecordingConsumer();
+
+        receiver.receiveMessage(request, consumer);
+        receiver.receiveMessage(request, consumer);
+
+        assertEquals(1, executor.executionCount);
+        assertEquals(2, consumer.acks);
+        assertTrue(Files.exists(journal.resolve(runId + ".json")));
+        assertEquals(List.of(parent, parent, parent), results.stream().map(RefillTracker.Result::task_id).toList());
+        assertEquals(List.of(runId, runId, runId), results.stream().map(RefillTracker.Result::run_id).toList());
+    }
+
+    @Test
     void reportsResultsForTrackedCommands(@TempDir Path journal) {
         var results = new ArrayList<RefillTracker.Result>();
         var executor = new RecordingExecutor(false);
@@ -161,10 +183,13 @@ class TaskMessageReceiverTest {
             var consumer = new RecordingConsumer();
             receiver.receiveMessage(command, consumer);
             assertEquals(1, consumer.acks);
-            assertEquals(List.of(
-                    new RefillTracker.Result(id, "RUNNING", null),
-                    new RefillTracker.Result(id, "SUCCEEDED", null)
-            ), results);
+            assertEquals(List.of("RUNNING", "SUCCEEDED"), results.stream().map(RefillTracker.Result::status).toList());
+            assertEquals(List.of(id, id), results.stream().map(RefillTracker.Result::task_id).toList());
+            var started = results.get(0);
+            var finished = results.get(1);
+            assertEquals(started.start_time(), finished.start_time());
+            assertNull(started.finish_time());
+            assertTrue(!Instant.parse(finished.finish_time()).isBefore(Instant.parse(started.start_time())));
         }
         results.clear();
         var consumer = new RecordingConsumer();

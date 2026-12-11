@@ -41,9 +41,14 @@ public final class TaskHandler {
     }
 
     public void handle(TaskCommand task) throws Exception {
+        handle(task, null, () -> {});
+    }
+
+    void handle(TaskCommand task, String runId, Runnable onStart) throws Exception {
         if (task.type() == TaskType.GAME_MODE) {
             synchronized (gameModeLock) {
-                execute(task);
+                onStart.run();
+                execute(task, runId);
             }
             return;
         }
@@ -54,7 +59,9 @@ public final class TaskHandler {
                 stopRequested = false;
             }
             try {
-                execute(task);
+                onStart.run();
+                if (Thread.interrupted()) throw new InterruptedException();
+                execute(task, runId);
             } catch (InterruptedException exception) {
                 throw new TaskCancelled();
             } finally {
@@ -68,7 +75,7 @@ public final class TaskHandler {
         }
     }
 
-    private void execute(TaskCommand task) throws Exception {
+    private void execute(TaskCommand task, String runId) throws Exception {
         Path script = scripts.get(task.type());
         if (script == null) {
             throw new IllegalArgumentException("No script configured for task " + task.type());
@@ -76,9 +83,10 @@ public final class TaskHandler {
         List<String> arguments = task.type() == TaskType.REFILL_ADS || task.type() == TaskType.EVENT
                 ? List.of("-Repeat", Integer.toString(task.repeat()))
                 : List.of();
-        LOGGER.info(() -> "Running script " + script + " for event " + task.type()
+        String logPrefix = runId == null ? "" : "[" + runId + "] ";
+        LOGGER.info(() -> logPrefix + "Running script " + script + " for event " + task.type()
                 + " with arguments " + arguments);
-        executor.execute(script, arguments, timeout);
-        LOGGER.info(() -> "Completed script " + script + " for event " + task.type());
+        executor.execute(script, arguments, timeout, runId);
+        LOGGER.info(() -> logPrefix + "Completed script " + script + " for event " + task.type());
     }
 }

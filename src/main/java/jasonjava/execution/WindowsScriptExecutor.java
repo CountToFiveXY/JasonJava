@@ -7,22 +7,47 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 public final class WindowsScriptExecutor implements ScriptExecutor {
+    private static final Logger LOGGER = Logger.getLogger(WindowsScriptExecutor.class.getName());
+
     @Override
     public void execute(
             Path script,
             List<String> arguments,
             Duration timeout
     ) throws IOException, InterruptedException {
+        execute(script, arguments, timeout, null);
+    }
+
+    @Override
+    public void execute(Path script, List<String> arguments, Duration timeout, String runId)
+            throws IOException, InterruptedException {
+        String logPrefix = runId == null ? "" : "[" + runId + "] ";
         if (Thread.interrupted()) {
             throw new InterruptedException();
         }
         List<String> command = commandFor(script, arguments);
-        Process process = new ProcessBuilder(command)
-                .directory(script.getParent().toFile())
-                .inheritIO()
-                .start();
+        ProcessBuilder builder = new ProcessBuilder(command).directory(script.getParent().toFile());
+        Process process = (runId == null ? builder.inheritIO() : builder.redirectErrorStream(true)).start();
+
+        Thread output = null;
+        if (runId != null) {
+            output = new Thread(() -> {
+                try (var reader = process.inputReader()) {
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        LOGGER.info(logPrefix + script.getFileName() + ": " + line);
+                    }
+                } catch (IOException exception) {
+                    LOGGER.log(Level.WARNING, logPrefix + "Could not read output from " + script.getFileName(), exception);
+                }
+            }, "script-output");
+            output.setDaemon(true);
+            output.start();
+        }
 
         try {
             if (!process.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS)) {
@@ -32,6 +57,7 @@ public final class WindowsScriptExecutor implements ScriptExecutor {
                 }
                 throw new IOException("Script timed out after " + timeout.toSeconds() + " seconds");
             }
+            if (output != null) output.join(1000);
             if (process.exitValue() != 0) {
                 throw new IOException("Script exited with code " + process.exitValue());
             }

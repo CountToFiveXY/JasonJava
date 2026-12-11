@@ -7,7 +7,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.time.Instant;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -15,7 +17,11 @@ public final class RefillTracker {
     private static final Logger LOGGER = Logger.getLogger(RefillTracker.class.getName());
     private static final ObjectMapper JSON = new ObjectMapper();
 
-    public record Result(String task_id, String status, String error) {}
+    public record Result(String task_id, String status, String error, String start_time, String finish_time, String run_id) {
+        public Result(String taskId, String status, String error) {
+            this(taskId, status, error, null, null, null);
+        }
+    }
 
     @FunctionalInterface
     public interface ResultPublisher {
@@ -31,8 +37,13 @@ public final class RefillTracker {
     }
 
     public synchronized void run(UUID taskId, TaskCommand task, TaskHandler handler) throws Exception {
+        run(taskId, null, task, handler);
+    }
+
+    public synchronized void run(UUID taskId, String runId, TaskCommand task, TaskHandler handler) throws Exception {
         Files.createDirectories(directory);
-        String id = taskId.toString();
+        String taskKey = taskId.toString();
+        String id = runId == null ? taskKey : runId;
         Path claim = directory.resolve(id + ".started");
         Path saved = directory.resolve(id + ".json");
 
@@ -51,22 +62,31 @@ public final class RefillTracker {
 
         Result result;
         if (claimed) {
+            var startTime = new AtomicReference<String>();
             try {
-                publisher.publish(new Result(id, "RUNNING", null));
-            } catch (Exception exception) {
-                LOGGER.log(Level.WARNING, "Could not publish " + task.type() + " start for " + id, exception);
-            }
-            try {
-                handler.handle(task);
-                result = new Result(id, "SUCCEEDED", null);
+                handler.handle(task, runId, () -> {
+                    startTime.set(Instant.now().toString());
+                    LOGGER.info(() -> "Started " + task.type() + " " + id);
+                    try {
+                        publisher.publish(new Result(taskKey, "RUNNING", null, startTime.get(), null, runId));
+                    } catch (InterruptedException exception) {
+                        Thread.currentThread().interrupt();
+                    } catch (Exception exception) {
+                        LOGGER.log(Level.WARNING, "Could not publish " + task.type() + " start for " + id, exception);
+                    }
+                });
+                result = new Result(taskKey, "SUCCEEDED", null, startTime.get(), Instant.now().toString(), runId);
             } catch (TaskHandler.TaskCancelled exception) {
-                result = new Result(id, "CANCELLED", null);
+                result = new Result(taskKey, "CANCELLED", null, startTime.get(), Instant.now().toString(), runId);
             } catch (Exception exception) {
+                String finishTime = Instant.now().toString();
                 LOGGER.log(Level.WARNING, task.type() + " failed for " + id, exception);
-                result = new Result(id, "FAILED", "The task script failed. See the Windows worker log.");
+                result = new Result(taskKey, "FAILED", "The task script failed. See the Windows worker log.",
+                        startTime.get(), finishTime, runId);
             }
         } else {
-            result = new Result(id, "UNKNOWN", "The worker stopped before saving the task outcome.");
+            result = new Result(taskKey, "UNKNOWN", "The worker stopped before saving the task outcome.",
+                    null, null, runId);
         }
 
         Path temporary = Files.createTempFile(directory, id, ".tmp");
@@ -77,5 +97,6 @@ public final class RefillTracker {
             Files.deleteIfExists(temporary);
         }
         publisher.publish(result);
+        LOGGER.info("Finished " + task.type() + " " + id + " with status " + result.status());
     }
 }

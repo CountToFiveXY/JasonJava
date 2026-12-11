@@ -25,8 +25,12 @@ class RefillTrackerTest {
         TaskCommand refill = new TaskCommand(TaskType.REFILL_ADS, 8);
         AtomicInteger executions = new AtomicInteger();
         TaskHandler handler = handler(executions);
+        List<RefillTracker.Result> saved = new ArrayList<>();
         RefillTracker offline = new RefillTracker(directory, result -> {
-            if ("SUCCEEDED".equals(result.status())) throw new IOException("Publish failed");
+            if ("SUCCEEDED".equals(result.status())) {
+                saved.add(result);
+                throw new IOException("Publish failed");
+            }
         });
         assertThrows(IOException.class, () -> offline.run(id, refill, handler));
 
@@ -34,7 +38,7 @@ class RefillTrackerTest {
         new RefillTracker(directory, published::add).run(id, refill, handler);
 
         assertEquals(1, executions.get());
-        assertEquals(List.of(new RefillTracker.Result(id.toString(), "SUCCEEDED", null)), published);
+        assertEquals(saved, published);
     }
 
     @Test

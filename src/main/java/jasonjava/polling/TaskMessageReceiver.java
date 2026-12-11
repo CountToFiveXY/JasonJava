@@ -11,11 +11,15 @@ import jasonjava.handler.SequenceRunner;
 
 import java.io.IOException;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 public final class TaskMessageReceiver implements MessageReceiver {
     private static final Logger LOGGER = Logger.getLogger(TaskMessageReceiver.class.getName());
+
+    private static final Pattern RUN_ID = Pattern.compile(
+            "([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})-r([1-9][0-9]?)");
 
     private final TaskMessageParser parser;
     private final TaskHandler handler;
@@ -46,6 +50,7 @@ public final class TaskMessageReceiver implements MessageReceiver {
         }
         final TaskCommand task;
         final UUID taskId;
+        final String runId;
         try {
             task = parser.parse(message.getData().toByteArray());
             String id = message.getAttributesMap().get("task_id");
@@ -53,7 +58,17 @@ public final class TaskMessageReceiver implements MessageReceiver {
                 case REFILL_ADS, EVENT, PACKS, START_GAME, WINDOW, RESET, CLOSE_GAME -> true;
                 default -> false;
             };
-            taskId = tracked && id != null ? UUID.fromString(id) : null;
+            var match = RUN_ID.matcher(id == null ? "" : id);
+            if (match.matches()) {
+                if ((task.type() != TaskType.EVENT && task.type() != TaskType.REFILL_ADS) || task.repeat() != 1) {
+                    throw new IOException("Run IDs require a single Event or Refill run");
+                }
+                taskId = UUID.fromString(match.group(1));
+                runId = id;
+            } else {
+                taskId = tracked && id != null ? UUID.fromString(id) : null;
+                runId = null;
+            }
         } catch (IOException | RuntimeException exception) {
             LOGGER.log(
                     Level.WARNING,
@@ -64,8 +79,9 @@ public final class TaskMessageReceiver implements MessageReceiver {
             return;
         }
 
+        String reference = runId == null ? message.getMessageId() : runId;
         try {
-            LOGGER.info(() -> "Received event " + task.type() + " from message " + message.getMessageId());
+            LOGGER.info(() -> "Received event " + task.type() + " " + reference);
             if (task.type() == TaskType.STOP) {
                 var published = message.getPublishTime();
                 var requestedAt = java.time.Instant.ofEpochSecond(published.getSeconds(), published.getNanos());
@@ -77,8 +93,8 @@ public final class TaskMessageReceiver implements MessageReceiver {
                 if (refillTracker == null) {
                     throw new IllegalStateException("Tracked task requires a result publisher");
                 }
-                refillTracker.run(taskId, task, handler);
-                LOGGER.info(() -> "Published " + task.type() + " result for " + taskId);
+                refillTracker.run(taskId, runId, task, handler);
+                LOGGER.info(() -> "Published " + task.type() + " result for " + (runId == null ? taskId : runId));
             }
             consumer.ack();
         } catch (TaskHandler.TaskCancelled exception) {
@@ -87,7 +103,7 @@ public final class TaskMessageReceiver implements MessageReceiver {
         } catch (Exception exception) {
             LOGGER.log(
                     Level.SEVERE,
-                    "Task " + task.type() + " failed; Pub/Sub may redeliver message " + message.getMessageId(),
+                    "Task " + task.type() + " " + reference + " failed; Pub/Sub may redeliver message " + message.getMessageId(),
                     exception
             );
             consumer.nack();
