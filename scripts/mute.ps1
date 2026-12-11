@@ -124,16 +124,6 @@ public static class JasonAudio
 }
 '@
 
-function Set-ScreenBrightness([byte]$Brightness) {
-    $result = Invoke-CimMethod -InputObject $brightnessControl -MethodName WmiSetBrightness -Arguments @{
-        Timeout = [uint32]0
-        Brightness = $Brightness
-    }
-    if ($result.ReturnValue -ne 0) {
-        throw "Setting display brightness failed with WMI code $($result.ReturnValue)."
-    }
-}
-
 try {
     $monitor = Get-CimInstance -Namespace 'root\wmi' -ClassName WmiMonitorBrightness |
         Where-Object Active | Select-Object -First 1
@@ -141,26 +131,33 @@ try {
         throw 'No active display exposes Windows WMI brightness control.'
     }
 
-    $brightnessControl = Get-CimInstance -Namespace 'root\wmi' -ClassName WmiMonitorBrightnessMethods |
-        Where-Object { $_.Active -and $_.InstanceName -eq $monitor.InstanceName } |
-        Select-Object -First 1
-    if (-not $brightnessControl) {
-        throw 'No brightness control was found for the active display.'
-    }
-
     $currentVolume = [JasonAudio]::PlaybackVolume($null)
     $isGameMode = ($monitor.CurrentBrightness -eq 10) -and ([Math]::Round($currentVolume * 100) -eq 5)
     $brightness = if ($isGameMode) { 100 } else { 10 }
     $volumePercent = if ($isGameMode) { 30 } else { 5 }
 
-    Set-ScreenBrightness $brightness
+    try {
+        $brightnessControl = Get-CimInstance -Namespace 'root\wmi' -ClassName WmiMonitorBrightnessMethods |
+            Where-Object { $_.Active -and $_.InstanceName -eq $monitor.InstanceName } |
+            Select-Object -First 1
+        if (-not $brightnessControl) {
+            throw 'No brightness control was found for the active display.'
+        }
+
+        Invoke-CimMethod -InputObject $brightnessControl -MethodName WmiSetBrightness -Arguments @{
+            Timeout = [uint32]0
+            Brightness = [byte]$brightness
+        } | Out-Null
+    } catch {
+        Write-Warning "Could not request display brightness: $_"
+    }
+
     try {
         [void][JasonAudio]::PlaybackVolume([single]($volumePercent / 100))
     } catch {
-        Set-ScreenBrightness $monitor.CurrentBrightness
-        throw
+        Write-Warning "Could not request playback volume: $_"
     }
-    Write-Output "Display brightness set to ${brightness}% and playback volume to ${volumePercent}%."
+    Write-Output "Requested display brightness of ${brightness}% and playback volume of ${volumePercent}%."
 } catch {
     Write-Error $_ -ErrorAction Continue
     exit 1
