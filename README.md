@@ -127,11 +127,19 @@ Logs are stored outside the repository in the Windows user's
 Each script runs with the `scripts` directory as its working directory, and its
 output is written to the worker's console.
 
-Each subscription processes one message at a time. The worker acknowledges a message
-after the script exits with code `0`; a timeout or non-zero exit is negatively
-acknowledged and can be delivered again. Because Pub/Sub is at-least-once,
-scripts should be safe to retry. Invalid JSON and unsupported task types are
-logged and acknowledged without execution.
+JasonPython sends Event and Refill batches as separate request messages with
+`repeat: 1` and a stable `task_id` for each run. The 10-minute script timeout
+applies to each message. The existing worker protocol also handles older
+messages containing the full repeat count.
+
+The worker acknowledges a tracked request after saving and publishing its
+final status to `asphalt_task_results`, including when the script fails or times
+out. A failed result publish triggers redelivery. The local claim and saved
+result let the worker resend the result without running the script again.
+Keep one active Windows worker per request subscription and preserve its
+local result directory across restarts so this deduplication remains effective.
+An untracked request is acknowledged on success and negatively acknowledged
+on execution failure. Invalid messages are acknowledged without execution.
 
 ## Run continuously
 
