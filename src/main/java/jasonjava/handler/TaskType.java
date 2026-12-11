@@ -8,6 +8,7 @@ public enum TaskType {
     START_GAME,
     CLOSE_GAME,
     WINDOW,
+    ROUTE,
     STOP,
     GAME_MODE
 }

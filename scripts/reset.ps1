@@ -145,7 +145,7 @@ try {
     Invoke-WithRetry 'Close' 25
     Invoke-WithRetry 'VerifyClosed' 25
     Invoke-WithRetry 'Reset' 90
-    Start-Sleep -Seconds 5
+    Start-Sleep -Seconds 20
     $started = $false
     for ($attempt = 1; $attempt -le 5; $attempt++) {
         Write-ResetLog "Launch attempt $attempt of 5."

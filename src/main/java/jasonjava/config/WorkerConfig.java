@@ -32,6 +32,7 @@ public record WorkerConfig(
                         TaskType.RESET, RESET_SCRIPT,
                         TaskType.REFILL_ADS, REFILL_ADS_SCRIPT,
                         TaskType.PACKS, PACKS_SCRIPT,
+                        TaskType.ROUTE, script("route.ps1"),
                         TaskType.EVENT, script("event.ps1"),
                         TaskType.START_GAME, START_GAME_SCRIPT,
                         TaskType.CLOSE_GAME, CLOSE_GAME_SCRIPT,

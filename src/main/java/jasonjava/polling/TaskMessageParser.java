@@ -25,6 +25,7 @@ public final class TaskMessageParser {
             case CLOSE_GAME -> withoutRepeat(message, TaskCommand.closeGame());
             case WINDOW -> withoutRepeat(message, TaskCommand.window());
             case PACKS -> withoutRepeat(message, new TaskCommand(TaskType.PACKS, 1));
+            case ROUTE -> withoutRepeat(message, new TaskCommand(TaskType.ROUTE, 1));
             case STOP -> withoutRepeat(message, new TaskCommand(TaskType.STOP, 1));
             case GAME_MODE -> withoutRepeat(message, TaskCommand.gameMode());
             case REFILL_ADS, EVENT -> withRepeat(message);

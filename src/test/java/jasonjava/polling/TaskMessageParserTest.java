@@ -31,6 +31,7 @@ class TaskMessageParserTest {
         assertEquals(new TaskCommand(TaskType.EVENT, 12), parse("{\"type\":\"EVENT\",\"repeat\":12}"));
         assertEquals(new TaskCommand(TaskType.EVENT, 8), parse("{\"type\":\"EVENT\"}"));
         assertEquals(new TaskCommand(TaskType.PACKS, 1), parse("{\"type\":\"PACKS\"}"));
+        assertEquals(new TaskCommand(TaskType.ROUTE, 1), parse("{\"type\":\"ROUTE\"}"));
         assertEquals(TaskCommand.gameMode(), parse("{\"type\":\"GAME_MODE\"}"));
         assertThrows(IOException.class, () -> parse("{\"type\":\"MUTE\"}"));
     }
